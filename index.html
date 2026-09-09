@@ -9,13 +9,21 @@
 
 :root{ --ecru:#F2EDE4; --ink:#241F1B; }
 *{box-sizing:border-box; margin:0; padding:0;}
-body{ font-family:'Archivo', sans-serif; background:var(--ecru); color:var(--ink); min-height:100vh; display:flex; justify-content:center; }
+body{
+  font-family:'Archivo', sans-serif; color:var(--ink); min-height:100vh; display:flex; justify-content:center; align-items:flex-start;
+  background: linear-gradient(160deg, #3D1620 0%, #6B7F52 100%);
+  padding: 0;
+}
 h1,h2,h3{ font-family:'Fraunces', serif; }
 
 #app{
   width:100%; max-width:430px; min-height:100vh;
   background: var(--phase-bg, var(--ecru)); color: var(--phase-text, var(--ink));
   display:flex; flex-direction:column; transition: background 0.5s ease, color 0.5s ease; position:relative;
+}
+@media (min-width: 500px){
+  body{ padding: 40px 20px; }
+  #app{ border-radius:28px; box-shadow: 0 30px 80px rgba(0,0,0,0.35); min-height: 780px; max-height: 860px; overflow:hidden; }
 }
 
 .onboard{ flex:1; display:flex; flex-direction:column; justify-content:center; padding:40px 32px;
