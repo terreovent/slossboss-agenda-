@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le Cercle · SlowBoss</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Archivo:wght@400;500;600;700&display=swap');
+:root{
+  --bordeaux:#3D1620; --bordeaux2:#6B2737; --ecru:#F2EDE4; --ink:#241F1B; --gold:#E8D9A8; --olive:#6B7F52; --rose:#C98A9A;
+  --line:rgba(36,31,27,0.10); --card:rgba(255,255,255,0.65);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Archivo',sans-serif;background:var(--ecru);color:var(--ink);min-height:100vh}
+h1,h2,h3,.serif{font-family:'Fraunces',serif}
+button{font-family:inherit;cursor:pointer}
+a{color:inherit}
+input,textarea,select{font-family:inherit;font-size:14px;color:var(--ink);width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#fff}
+textarea{resize:vertical;min-height:80px;line-height:1.5}
+label{display:block;font-size:12px;opacity:.7;margin:10px 0 5px}
+
+/* --- layout --- */
+.shell{display:grid;grid-template-columns:250px minmax(0,1fr);min-height:100vh}
+.side{background:var(--bordeaux);color:var(--ecru);padding:26px 18px;position:sticky;top:0;height:100vh;overflow-y:auto}
+.logo{font-family:'Fraunces';font-size:24px;font-weight:600;margin-bottom:2px}
+.logo-sub{font-size:11px;letter-spacing:.14em;text-transform:uppercase;opacity:.6;margin-bottom:26px}
+.nav a{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:10px;text-decoration:none;font-size:14px;opacity:.82;margin-bottom:2px}
+.nav a:hover{background:rgba(242,237,228,.08);opacity:1}
+.nav a.on{background:rgba(232,217,168,.16);opacity:1;font-weight:600}
+.nav .grp{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;opacity:.5;margin:20px 11px 8px}
+.nav .badge{margin-left:auto;background:var(--gold);color:var(--bordeaux);border-radius:20px;font-size:11px;padding:1px 7px;font-weight:700}
+.main{padding:30px 34px 110px;max-width:860px;width:100%;min-width:0}
+.topm{display:none}
+.botnav{display:none}
+@media (max-width:820px){
+  .shell{grid-template-columns:minmax(0,1fr)}
+  .side{display:none}
+  .main{padding:16px 16px 100px}
+  .topm{display:flex;align-items:center;justify-content:space-between;background:var(--bordeaux);color:var(--ecru);padding:14px 16px;position:sticky;top:0;z-index:5}
+  .topm .logo{font-size:19px;margin:0}
+  .botnav{display:flex;position:fixed;bottom:0;left:0;right:0;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-top:1px solid var(--line);z-index:5}
+  .botnav a{flex:1;text-align:center;padding:10px 0 9px;font-size:10px;text-decoration:none;opacity:.55}
+  .botnav a.on{opacity:1;font-weight:700;color:var(--bordeaux2)}
+  .botnav .ic{display:block;font-size:18px;margin-bottom:1px}
+}
+
+/* --- components --- */
+.eyebrow{font-size:11px;letter-spacing:.13em;text-transform:uppercase;opacity:.55;margin-bottom:6px}
+.h1{font-size:30px;font-weight:600;line-height:1.15;margin-bottom:6px}
+.lead{font-size:14.5px;opacity:.75;line-height:1.55;margin-bottom:22px;max-width:620px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 20px;margin-bottom:14px}
+.card h3{font-size:18px;margin-bottom:6px}
+.row{display:flex;gap:10px;align-items:center}
+.row.wrap{flex-wrap:wrap}
+.grow{flex:1;min-width:0}
+.post-meta .row{flex-wrap:wrap}
+.btn{border:none;border-radius:11px;padding:11px 18px;font-weight:600;font-size:14px;background:var(--bordeaux2);color:#fff}
+.btn:hover{background:var(--bordeaux)}
+.btn.ghost{background:transparent;color:var(--bordeaux2);border:1px solid rgba(107,39,55,.3)}
+.btn.gold{background:var(--gold);color:var(--bordeaux)}
+.btn.sm{padding:7px 12px;font-size:12.5px;border-radius:9px}
+.btn:disabled{opacity:.5;cursor:wait}
+.muted{opacity:.6;font-size:12.5px}
+.av{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff;flex-shrink:0;font-size:15px}
+.av.sm{width:28px;height:28px;font-size:12px}
+.av.bot{background:linear-gradient(135deg,var(--bordeaux),var(--rose))}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;padding:4px 10px;border-radius:20px;background:rgba(255,255,255,.7);border:1px solid var(--line);cursor:pointer;white-space:nowrap}
+.chip.on{background:var(--bordeaux2);color:#fff;border-color:transparent}
+.season{font-size:10.5px;padding:2px 8px;border-radius:20px;font-weight:600}
+.tag-ia{font-size:10px;padding:2px 7px;border-radius:20px;background:var(--bordeaux);color:var(--gold);font-weight:700;letter-spacing:.05em}
+.post-meta{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.post-body{font-size:14.5px;line-height:1.6;white-space:pre-wrap}
+.post-actions{display:flex;gap:16px;margin-top:12px;font-size:13px;opacity:.75}
+.post-actions span{cursor:pointer}
+.post-actions .liked{color:var(--bordeaux2);font-weight:700;opacity:1}
+.comment{display:flex;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
+.comment.bot .bubble{background:rgba(201,138,154,.14);border-radius:12px;padding:10px 12px}
+.scroller{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:16px}
+.progress{height:7px;background:rgba(0,0,0,.08);border-radius:10px;overflow:hidden}
+.progress > div{height:100%;background:var(--olive);border-radius:10px}
+.lesson{display:flex;align-items:center;gap:10px;padding:11px 0;border-top:1px solid var(--line);cursor:pointer}
+.check{width:22px;height:22px;border-radius:50%;border:2px solid var(--olive);display:flex;align-items:center;justify-content:center;font-size:12px;color:#fff;flex-shrink:0}
+.check.done{background:var(--olive)}
+.locked{opacity:.45}
+.video{position:relative;padding-top:56.25%;border-radius:14px;overflow:hidden;background:#000;margin:14px 0}
+.video iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.chat{display:flex;flex-direction:column;gap:10px;min-height:300px;max-height:58vh;overflow-y:auto;padding:4px 2px 10px}
+.msg{max-width:82%;padding:11px 14px;border-radius:16px;font-size:14.5px;line-height:1.55;white-space:pre-wrap}
+.msg.me{align-self:flex-end;background:var(--bordeaux2);color:#fff;border-bottom-right-radius:5px}
+.msg.bot{align-self:flex-start;background:#fff;border:1px solid var(--line);border-bottom-left-radius:5px}
+.typing{opacity:.6;font-style:italic}
+.banner{background:var(--gold);color:var(--bordeaux);border-radius:12px;padding:10px 14px;font-size:12.5px;margin-bottom:16px;line-height:1.5}
+.tabs{display:flex;gap:6px;margin-bottom:18px;flex-wrap:wrap}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:600px){.grid2{grid-template-columns:1fr}}
+.empty{text-align:center;padding:30px;opacity:.55;font-size:14px}
+.toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:30px;font-size:13px;z-index:20;opacity:0;transition:opacity .3s;pointer-events:none}
+.toast.show{opacity:1}
+.auth{min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,var(--bordeaux) 0%,var(--bordeaux2) 60%,var(--olive) 140%);color:var(--ecru);padding:24px}
+.auth .box{max-width:400px;width:100%}
+.auth input{background:rgba(242,237,228,.1);border-color:rgba(242,237,228,.3);color:var(--ecru)}
+.auth label{color:var(--ecru)}
+.link{background:none;border:none;color:inherit;text-decoration:underline;font-size:13px;opacity:.8}
+.sw{display:flex;align-items:center;gap:8px;font-size:13px;margin-top:10px;cursor:pointer}
+.sw input{width:auto}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* =====================================================================
+   CONFIG : remplis ces 2 lignes pour passer en vrai (sinon : mode démo)
+   ===================================================================== */
+const CONFIG = {
+  SUPABASE_URL: '',        // ex : https://xxxx.supabase.co
+  SUPABASE_ANON_KEY: '',   // Supabase > Project settings > API > anon public
+};
+
+/* ===================================================================== */
+const DEMO = !CONFIG.SUPABASE_URL;
+const sb = DEMO ? null : supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
+
+const SEASONS = {
+  hiver:    { name:'Hiver',     sub:'Menstruelle',    col:'#C0392B', bg:'#F4D9D6', conseil:"Ralentis. Trie, fais ton audit, écris. On ne lance rien de lourd cette semaine." },
+  printemps:{ name:'Printemps', sub:'Pré-ovulatoire', col:'#6B7F52', bg:'#E4EAD9', conseil:"L'élan revient : planifie, crée, plante tes idées d'offres et de contenus." },
+  ete:      { name:'Été',       sub:'Ovulatoire',     col:'#E0793C', bg:'#F8E0CF', conseil:"Ta fenêtre de rayonnement : lives, ventes, prospection, décisions." },
+  automne:  { name:'Automne',   sub:'Lutéale',        col:'#B08A1E', bg:'#F2E8C6', conseil:"Finalise, simplifie, délègue. Clôture proprement et prépare le mois suivant." },
+};
+
+function seasonOf(p){
+  if(!p || !p.cycle_start) return null;
+  const cl=p.cycle_length||28, pl=p.period_length||5;
+  const diff=Math.floor((Date.now()-new Date(p.cycle_start).getTime())/86400000);
+  const d=((diff%cl)+cl)%cl+1;
+  const mEnd=Math.min(pl,cl-3), rest=cl-mEnd;
+  const fEnd=mEnd+Math.round(rest*8/23), oEnd=mEnd+Math.round(rest*11/23);
+  return d<=mEnd?'hiver':d<=fEnd?'printemps':d<=oEnd?'ete':'automne';
+}
+const esc = s => String(s??'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())+Math.random());
+const fmtDate = d => new Date(d).toLocaleDateString('fr-FR',{day:'numeric',month:'short'});
+const fmtDT = d => new Date(d).toLocaleString('fr-FR',{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
+function ago(d){
+  const s=(Date.now()-new Date(d))/1000;
+  if(s<60) return "à l'instant"; if(s<3600) return Math.floor(s/60)+' min';
+  if(s<86400) return Math.floor(s/3600)+' h'; if(s<604800) return Math.floor(s/86400)+' j';
+  return fmtDate(d);
+}
+function toast(t){ const el=document.getElementById('toast'); el.textContent=t; el.classList.add('show'); setTimeout(()=>el.classList.remove('show'),2200); }
+
+/* =====================================================================
+   DONNÉES DE DÉMO (mode sans Supabase, stockées dans ce navigateur)
+   ===================================================================== */
+function daysAgo(n){ return new Date(Date.now()-n*86400000).toISOString(); }
+function isoDay(n){ return daysAgo(n).slice(0,10); }
+function seedDemo(){
+  const sp = ['Annonces|📌|Les infos importantes du Cercle|1','Bienvenue|👋|Présente-toi : qui tu es, d\'où tu bosses, ta saison du moment|0',
+    'Cycle & business|🌙|Organiser ton business avec ton cycle, pas contre lui|0','Questions|❓|Pose ta question, la communauté ou le double te répond|0',
+    'Victoires|🎉|Tes ventes, tes déclics, tes « non » posés|0','Sur la route|🚛|Nomades, digitales ou pas : bosser en bougeant|0']
+    .map((s,i)=>{const [nom,emoji,description,h]=s.split('|'); return {id:'s'+i,nom,emoji,description,ordre:i,host_only_post:h==='1'};});
+  const profiles = [
+    {id:'host',prenom:'SlowBoss',role:'host',bio:'Fondatrice du Cercle. Slow business, cycle, et la route en poids lourd.',ville:'Sur la route',couleur:'#6B2737',cycle_start:isoDay(16),cycle_length:28,period_length:5,share_season:true,created_at:daysAgo(200)},
+    {id:'lea',prenom:'Léa',role:'member',bio:'Naturopathe, je lance mon offre en ligne.',ville:'Lyon',couleur:'#6B7F52',cycle_start:isoDay(2),cycle_length:29,period_length:5,share_season:true,created_at:daysAgo(10)},
+    {id:'nadia',prenom:'Nadia',role:'member',bio:'Graphiste freelance, 2 enfants, zéro envie de hustle.',ville:'Marseille',couleur:'#B08A1E',cycle_start:isoDay(12),cycle_length:27,period_length:4,share_season:true,created_at:daysAgo(40)},
+    {id:'ines',prenom:'Inès',role:'member',bio:'Prof de yoga nomade en van.',ville:'Quelque part en Bretagne',couleur:'#C98A9A',cycle_start:isoDay(22),cycle_length:28,period_length:5,share_season:true,created_at:daysAgo(3)},
+  ];
+  const posts = [
+    {id:'p1',space_id:'s0',author_id:'host',titre:'Bienvenue dans le Cercle',contenu:"Ici on bosse moins, mieux, et en phase avec son corps.\n\nTrois règles : on se tutoie, on dit les choses cash, et personne ne s'excuse de ralentir.\n\nCommence par le module 1 de l'accompagnement et présente-toi dans 👋 Bienvenue.",ask_double:false,pinned:true,created_at:daysAgo(9)},
+    {id:'p2',space_id:'s1',author_id:'lea',titre:'',contenu:"Coucou ! Léa, naturo à Lyon. Je suis en hiver et j'ai culpabilisé toute la journée de ne rien produire 😅",ask_double:false,pinned:false,created_at:daysAgo(2)},
+    {id:'p3',space_id:'s3',author_id:'nadia',titre:'Quand lancer mon offre ?',contenu:"Je veux lancer mon accompagnement en janvier. Je cale le lancement comment par rapport à mon cycle ?",ask_double:true,pinned:false,created_at:daysAgo(1)},
+  ];
+  const comments = [
+    {id:'c1',post_id:'p2',author_id:'host',is_bot:false,contenu:"Léa, ne rien produire en hiver, c'est le job. Tu digères, tu tries. Ce que tu « perds » là, tu le récupères x2 au printemps.",created_at:daysAgo(2)},
+    {id:'c2',post_id:'p3',author_id:null,is_bot:true,contenu:"Nadia, cale ton ouverture des ventes sur ton été (phase ovulatoire) : c'est là que tu as le plus d'aisance pour te montrer et vendre. Prépare tes contenus et ta page au printemps, et garde ton hiver pour le bilan. Avec un cycle de 27 jours, regarde dans l'agenda quand tombe ta fenêtre été en janvier et pose ta date dessus.",created_at:daysAgo(1)},
+  ];
+  const modules = [
+    {id:'m1',titre:'1. Poser les bases slow',description:"Pourquoi le modèle « toujours plus » ne te va pas, et ce qu'on met à la place.",saison:'hiver',unlock_day:0,ordre:1},
+    {id:'m2',titre:'2. Ton business au rythme de ton cycle',description:"Cartographier tes 4 saisons et y caler ventes, création, repos.",saison:'printemps',unlock_day:7,ordre:2},
+    {id:'m3',titre:'3. Vendre sans te trahir',description:"Une offre claire, un prix assumé, une visibilité qui ne te vide pas.",saison:'ete',unlock_day:14,ordre:3},
+  ];
+  const lessons = [
+    {id:'l1',module_id:'m1',titre:'Bienvenue : comment utiliser le Cercle',contenu:"Prends 10 minutes. Note où tu en es : ton CA moyen, tes heures de boulot, ton niveau d'épuisement sur 10.",video_url:'',ordre:1},
+    {id:'l2',module_id:'m1',titre:"L'audit Pareto : les 20 % qui comptent",contenu:"Liste tout ce que tu fais dans ton business. Entoure ce qui rapporte vraiment (argent, clientes, énergie). Le reste : on supprime, on délègue ou on simplifie.",video_url:'',ordre:2},
+    {id:'l3',module_id:'m2',titre:'Tes 4 saisons intérieures',contenu:"Hiver, printemps, été, automne : chaque phase a son super-pouvoir business. On les repère sur 2 cycles avec l'agenda.",video_url:'',ordre:1},
+    {id:'l4',module_id:'m2',titre:'Construire ton planning cyclique',contenu:"On place les lancements en été, la création au printemps, la clôture en automne, et l'hiver reste sacré.",video_url:'',ordre:2},
+    {id:'l5',module_id:'m3',titre:'Une offre, un prix, zéro excuse',contenu:"Ton prix ne se justifie pas, il s'annonce.",video_url:'',ordre:1},
+  ];
+  const events = [
+    {id:'e1',titre:'Live Q&R : lancer en slow',description:'On répond à toutes vos questions de lancement.',starts_at:new Date(new Date(Date.now()+3*86400000).setHours(18,30,0,0)).toISOString(),duree_min:60,lien:'https://meet.google.com/'},
+    {id:'e2',titre:'Cercle de parole de pleine lune',description:'1 h pour poser ce qui pèse et ce qui pousse.',starts_at:new Date(new Date(Date.now()+12*86400000).setHours(20,0,0,0)).toISOString(),duree_min:60,lien:''},
+  ];
+  const knowledge = [
+    {id:'k1',question:"Combien coûte l'accompagnement ?",reponse:"Les tarifs sont sur la page de l'offre. Je ne fais pas de remise au cas par cas, mais il existe un paiement en plusieurs fois.",tags:'prix tarif paiement'},
+    {id:'k2',question:"Je n'ai pas de cycle régulier, je fais comment ?",reponse:"Tu peux suivre le cycle lunaire comme repère (nouvelle lune = hiver, pleine lune = été). Et si ton cycle est absent ou très irrégulier, parles-en à un·e professionnel·le de santé.",tags:'irrégulier ménopause pilule lune'},
+    {id:'k3',question:"Quand lancer une offre ?",reponse:"Ouverture des ventes en été (ovulation) : c'est ta fenêtre de visibilité. Tu prépares au printemps, tu clôtures et tu analyses en automne.",tags:'lancement lancer vendre offre'},
+    {id:'k4',question:"Je culpabilise de ne rien faire pendant mes règles",reponse:"Ne rien produire en hiver, c'est le job. Ce temps sert à trier et faire ton audit. La productivité, c'est sur un cycle entier qu'elle se mesure, pas sur une journée.",tags:'culpabilité règles fatigue repos hiver'},
+    {id:'k5',question:"Comment je retrouve les replays ?",reponse:"Dans l'onglet Lives, chaque live passé a son lien de replay sous 48 h.",tags:'replay live enregistrement'},
+  ];
+  const bot_settings = [{id:1,enabled:true,persona:{
+    prenom:'SlowBoss',
+    bio:"Consultante en slow business féminin. J'aide les femmes entrepreneures à organiser leur business avec leur cycle menstruel plutôt que contre lui. Nomade, je bosse depuis la cabine de mon poids lourd.",
+    ton:"Franc-parler, cash et chaleureux. Je tutoie. Je dis les choses sans enrobage et sans culpabiliser. Féministe assumée : je démonte les injonctions à la productivité masculine linéaire. Images de la route quand ça aide (on ne roule pas à fond tout le temps, on fait des pauses obligatoires).",
+    expressions:"« On ralentit pour aller plus loin », « Ton hiver n'est pas un bug », « Pas de hustle ici »",
+    interdits:"Pas de jargon de coach (« sors de ta zone de confort », « mindset »). Pas de promesses de chiffres. Pas de conseils médicaux.",
+    methode:"Audit Pareto pour garder les 20 % qui comptent. Planning cyclique : hiver = trier, printemps = créer, été = vendre et se montrer, automne = finaliser et déléguer. Moins d'offres, plus claires, mieux vendues.",
+    offre:"Le Cercle : accompagnement en ligne + communauté. Détails et tarifs sur la page de vente."
+  }}];
+  return {profiles,spaces:sp,posts,comments,likes:[{post_id:'p1',user_id:'lea'},{post_id:'p1',user_id:'nadia'}],modules,lessons,progress:[],events,knowledge,bot_settings,bot_messages:[],escalations:[]};
+}
+const LS_KEY='cercle_demo_v1';
+let LOCAL = null;
+if(DEMO){ try{ LOCAL=JSON.parse(localStorage.getItem(LS_KEY)); }catch(e){} if(!LOCAL) { LOCAL=seedDemo(); localStorage.setItem(LS_KEY,JSON.stringify(LOCAL)); } }
+const saveLocal = () => localStorage.setItem(LS_KEY, JSON.stringify(LOCAL));
+const matches = (row, m) => Object.entries(m||{}).every(([k,v])=>row[k]===v);
+
+/* =====================================================================
+   COUCHE DONNÉES (même interface en démo et en Supabase)
+   ===================================================================== */
+const db = {
+  async list(t, eq, order='created_at', asc=true){
+    if(DEMO){
+      const rows=(LOCAL[t]||[]).filter(r=>matches(r,eq));
+      return rows.slice().sort((a,b)=> (a[order]>b[order]?1:a[order]<b[order]?-1:0) * (asc?1:-1));
+    }
+    let q=sb.from(t).select('*'); if(eq) q=q.match(eq);
+    if(order) q=q.order(order,{ascending:asc});
+    const {data,error}=await q; if(error){console.error(t,error); return [];} return data;
+  },
+  async insert(t,row){
+    if(DEMO){ const r={id:uid(),created_at:new Date().toISOString(),...row}; LOCAL[t].push(r); saveLocal(); return r; }
+    const {data,error}=await sb.from(t).insert(row).select().single(); if(error){toast('Erreur : '+error.message); throw error;} return data;
+  },
+  async update(t,m,patch){
+    if(DEMO){ LOCAL[t].forEach(r=>{ if(matches(r,m)) Object.assign(r,patch); }); saveLocal(); return; }
+    const {error}=await sb.from(t).update(patch).match(m); if(error){toast('Erreur : '+error.message); throw error;}
+  },
+  async remove(t,m){
+    if(DEMO){ LOCAL[t]=LOCAL[t].filter(r=>!matches(r,m)); saveLocal(); return; }
+    const {error}=await sb.from(t).delete().match(m); if(error){toast('Erreur : '+error.message); throw error;}
+  },
+};
+
+/* =====================================================================
+   LE DOUBLE : appel IA (Supabase) ou réponse de démo (base de connaissances)
+   ===================================================================== */
+async function askDouble(mode, text, post_id){
+  if(!DEMO){
+    const {data,error}=await sb.functions.invoke('double',{body:{mode,text,post_id}});
+    if(error || data?.error) throw new Error(data?.error || "Le double n'a pas pu répondre.");
+    return data;
+  }
+  // --- démo : on cherche la meilleure réponse dans la base de connaissances
+  const persona=LOCAL.bot_settings[0].persona;
+  const words=text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').split(/[^a-z]+/).filter(w=>w.length>3);
+  let best=null, score=0;
+  for(const k of LOCAL.knowledge){
+    const hay=(k.question+' '+k.tags).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+    const s=words.filter(w=>hay.includes(w)).length;
+    if(s>score){score=s;best=k;}
+  }
+  const s=seasonOf(state.me);
+  let answer, escalated=false;
+  if(best && score>=1){
+    answer=best.reponse + (s? `\n\nEt là, tu es en ${SEASONS[s].name.toLowerCase()} : ${SEASONS[s].conseil[0].toLowerCase()+SEASONS[s].conseil.slice(1)}` : '');
+  } else {
+    answer=`Bonne question, et je préfère ne pas te répondre à côté. Je transmets à ${persona.prenom}, elle revient vers toi.`;
+    escalated=true;
+  }
+  await new Promise(r=>setTimeout(r,700));
+  if(mode==='post') await db.insert('comments',{post_id,author_id:null,is_bot:true,contenu:answer});
+  else { await db.insert('bot_messages',{user_id:state.me.id,role:'user',contenu:text}); await db.insert('bot_messages',{user_id:state.me.id,role:'assistant',contenu:answer}); }
+  if(escalated) await db.insert('escalations',{user_id:state.me.id,source:mode==='post'?'post':'dm',post_id:post_id||null,question:text,resolved:false});
+  return {answer,escalated};
+}
+
+/* =====================================================================
+   ÉTAT + ROUTAGE
+   ===================================================================== */
+const state = { me:null, profiles:{}, persona:{prenom:'la fondatrice'}, botEnabled:true, escCount:0, filter:null };
+const isHost = () => state.me?.role==='host';
+
+async function loadCommon(){
+  const ps=await db.list('profiles',null,'prenom');
+  state.profiles=Object.fromEntries(ps.map(p=>[p.id,p]));
+  if(state.me) state.me=state.profiles[state.me.id]||state.me;
+  if(isHost()){
+    const bs=(await db.list('bot_settings',null,'id'))[0];
+    if(bs){ state.persona={...state.persona,...bs.persona}; state.botEnabled=bs.enabled; }
+    state.escCount=(await db.list('escalations',{resolved:false})).length;
+  } else {
+    const host=ps.find(p=>p.role==='host'); if(host) state.persona.prenom=host.prenom;
+  }
+}
+
+function go(h){ location.hash=h; }
+window.addEventListener('hashchange', route);
+
+async function route(){
+  if(!state.me) return renderAuth();
+  const [view,param]=location.hash.replace(/^#\/?/,'').split('/');
+  const v=view||'fil';
+  const V={fil:viewFil,post:viewPost,accompagnement:viewProgramme,module:viewModule,lecon:viewLesson,lives:viewLives,double:viewDouble,membres:viewMembres,moi:viewMoi,admin:viewAdmin};
+  shell(v, '<div class="empty">Chargement…</div>');
+  const html = await (V[v]||viewFil)(param);
+  shell(v, html);
+  afterRender[v]?.(param);
+}
+const afterRender = {};
+
+function avatar(p, cls=''){
+  if(!p) return `<div class="av bot ${cls}">✦</div>`;
+  return `<div class="av ${cls}" style="background:${esc(p.couleur||'#C98A9A')}">${esc((p.prenom||'?')[0].toUpperCase())}</div>`;
+}
+function seasonBadge(p){
+  if(!p || p.share_season===false) return '';
+  const s=seasonOf(p); if(!s) return '';
+  return `<span class="season" style="background:${SEASONS[s].bg};color:${SEASONS[s].col}">${SEASONS[s].name}</span>`;
+}
+function shell(active, content){
+  const nav=[['fil','◎','Communauté'],['accompagnement','❖','Accompagnement'],['lives','◷','Lives'],['double','✦','Mon double'],['membres','☺','Membres'],['moi','◐','Mon profil']];
+  if(isHost()) nav.push(['admin','⚙','Espace fondatrice']);
+  const a = k => (active===k || (k==='fil'&&active==='post') || (k==='accompagnement'&&(active==='module'||active==='lecon'))) ? 'on':'';
+  const s=seasonOf(state.me);
+  document.getElementById('root').innerHTML = `
+  <div class="topm"><div class="logo">Le Cercle</div>${s?`<span class="season" style="background:${SEASONS[s].bg};color:${SEASONS[s].col}">${SEASONS[s].name}</span>`:''}</div>
+  <div class="shell">
+    <aside class="side">
+      <div class="logo">Le Cercle</div><div class="logo-sub">SlowBoss</div>
+      <nav class="nav">
+        ${nav.map(([k,ic,l])=>`<a href="#/${k}" class="${a(k)}"><span>${ic}</span>${l}${k==='admin'&&state.escCount?`<span class="badge">${state.escCount}</span>`:''}</a>`).join('')}
+        <div class="grp">Espaces</div>
+        <div id="side-spaces"></div>
+      </nav>
+      ${s?`<div class="card" style="background:rgba(242,237,228,.08);border-color:rgba(242,237,228,.15);margin-top:22px;color:var(--ecru)">
+        <div class="eyebrow" style="opacity:.7">Ta saison</div><div class="serif" style="font-size:19px">${SEASONS[s].name}</div>
+        <div style="font-size:12.5px;opacity:.8;margin-top:6px;line-height:1.5">${SEASONS[s].conseil}</div></div>`:''}
+      ${DEMO?`<div style="margin-top:18px;font-size:11.5px;opacity:.65;line-height:1.5">Mode démo · données dans ce navigateur<br><button class="link" onclick="switchDemo()">${isHost()?'Voir comme une cliente (Léa)':'Revenir en fondatrice'}</button> · <button class="link" onclick="resetDemo()">Réinitialiser</button></div>`
+             :`<div style="margin-top:18px"><button class="link" onclick="logout()">Se déconnecter</button></div>`}
+    </aside>
+    <main class="main">${content}</main>
+  </div>
+  <nav class="botnav">
+    ${[['fil','◎','Fil'],['accompagnement','❖','Parcours'],['double','✦','Double'],['lives','◷','Lives'],[isHost()?'admin':'moi',isHost()?'⚙':'◐',isHost()?'Admin':'Moi']]
+      .map(([k,ic,l])=>`<a href="#/${k}" class="${a(k)}"><span class="ic">${ic}</span>${l}</a>`).join('')}
+  </nav>`;
+  db.list('spaces',null,'ordre').then(sp=>{
+    const el=document.getElementById('side-spaces'); if(!el) return;
+    el.innerHTML=sp.map(x=>`<a href="#/fil/${x.id}" class="${state.filter===x.id&&active==='fil'?'on':''}"><span>${esc(x.emoji)}</span>${esc(x.nom)}</a>`).join('');
+  });
+}
+
+/* =====================================================================
+   AUTH
+   ===================================================================== */
+function renderAuth(mode='login'){
+  document.getElementById('root').innerHTML=`
+  <div class="auth"><div class="box">
+    <div class="eyebrow" style="color:var(--gold);opacity:.9">SlowBoss</div>
+    <h1 class="serif" style="font-size:38px;margin-bottom:10px">Le Cercle</h1>
+    <p style="opacity:.8;line-height:1.6;margin-bottom:18px">L'espace des femmes qui bossent moins, mieux, et au rythme de leur cycle.</p>
+    ${mode==='signup'?`<label>Prénom</label><input id="a-prenom" autocomplete="given-name">`:''}
+    <label>Email</label><input id="a-email" type="email" autocomplete="email">
+    <label>Mot de passe</label><input id="a-pass" type="password" autocomplete="${mode==='signup'?'new-password':'current-password'}">
+    <button class="btn gold" style="width:100%;margin-top:20px" onclick="doAuth('${mode}')">${mode==='signup'?'Rejoindre le Cercle':'Entrer'}</button>
+    <p style="margin-top:14px;font-size:13px;opacity:.8">${mode==='signup'?'Déjà membre ?':'Pas encore de compte ?'}
+      <button class="link" onclick="renderAuth('${mode==='signup'?'login':'signup'}')">${mode==='signup'?'Se connecter':'Créer mon compte'}</button></p>
+  </div></div>`;
+}
+async function doAuth(mode){
+  const email=document.getElementById('a-email').value.trim(), password=document.getElementById('a-pass').value;
+  const res = mode==='signup'
+    ? await sb.auth.signUp({email,password,options:{data:{prenom:document.getElementById('a-prenom').value.trim()}}})
+    : await sb.auth.signInWithPassword({email,password});
+  if(res.error) return toast(res.error.message);
+  if(mode==='signup' && !res.data.session) return toast('Vérifie ta boîte mail pour confirmer ton compte.');
+  await boot();
+}
+async function logout(){ await sb.auth.signOut(); state.me=null; renderAuth(); }
+function switchDemo(){ state.me=LOCAL.profiles.find(p=>p.id===(isHost()?'lea':'host')); localStorage.setItem('cercle_demo_me',state.me.id); boot(); }
+function resetDemo(){ if(!confirm('Effacer toutes les données de démo ?')) return; localStorage.removeItem(LS_KEY); localStorage.removeItem('cercle_demo_me'); location.reload(); }
+
+/* =====================================================================
+   COMMUNAUTÉ
+   ===================================================================== */
+async function viewFil(spaceId){
+  state.filter=spaceId||null;
+  const [spaces,posts,comments,likes]=await Promise.all([db.list('spaces',null,'ordre'),db.list('posts',spaceId?{space_id:spaceId}:null,'created_at',false),db.list('comments'),db.list('likes',null,null)]);
+  const space=spaces.find(s=>s.id===spaceId);
+  posts.sort((a,b)=>(b.pinned?1:0)-(a.pinned?1:0));
+  const canPost = isHost() || !space?.host_only_post;
+  const postable = spaces.filter(s=>isHost()||!s.host_only_post);
+  return `
+    <div class="eyebrow">${space?esc(space.emoji)+' Espace':'Communauté'}</div>
+    <h1 class="h1">${space?esc(space.nom):'Le fil du Cercle'}</h1>
+    <p class="lead">${space?esc(space.description):'Partage, demande, célèbre. Ici on ne performe pas, on avance.'}</p>
+    <div class="scroller">
+      <span class="chip ${!spaceId?'on':''}" onclick="go('#/fil')">Tout</span>
+      ${spaces.map(s=>`<span class="chip ${s.id===spaceId?'on':''}" onclick="go('#/fil/${s.id}')">${esc(s.emoji)} ${esc(s.nom)}</span>`).join('')}
+    </div>
+    ${canPost?`<div class="card">
+      <div class="row" style="align-items:flex-start">${avatar(state.me)}
+        <div class="grow">
+          <input id="np-titre" placeholder="Titre (optionnel)" style="margin-bottom:8px">
+          <textarea id="np-contenu" placeholder="Qu'est-ce qui se passe pour toi, ${esc(state.me.prenom)} ?"></textarea>
+          <div class="row wrap" style="margin-top:10px">
+            <select id="np-space" style="width:auto">${postable.map(s=>`<option value="${s.id}" ${(spaceId?s.id===spaceId:!s.host_only_post&&s.nom==='Questions')?'selected':''}>${esc(s.emoji)} ${esc(s.nom)}</option>`).join('')}</select>
+            ${state.botEnabled||!isHost()?`<label class="sw" style="margin:0;opacity:1"><input type="checkbox" id="np-ask"> Le double répond</label>`:''}
+            <div class="grow"></div>
+            <button class="btn" id="np-btn" onclick="publishPost()">Publier</button>
+          </div>
+        </div></div></div>`:''}
+    ${posts.length?posts.map(p=>postCard(p,spaces,comments.filter(c=>c.post_id===p.id),likes.filter(l=>l.post_id===p.id))).join(''):'<div class="empty">Rien encore ici. Lance la conversation.</div>'}`;
+}
+function postCard(p,spaces,comms,lks,full=false){
+  const a=state.profiles[p.author_id], sp=spaces.find(s=>s.id===p.space_id);
+  const liked=lks.some(l=>l.user_id===state.me.id);
+  return `<div class="card">
+    <div class="post-meta">${avatar(a)}
+      <div class="grow"><div class="row" style="gap:7px"><b>${esc(a?.prenom||'Ancienne membre')}</b>${a?.role==='host'?'<span class="tag-ia" style="background:var(--gold);color:var(--bordeaux)">FONDATRICE</span>':''}${seasonBadge(a)}</div>
+      <div class="muted">${p.pinned?'📌 Épinglé · ':''}${sp?esc(sp.emoji+' '+sp.nom)+' · ':''}${ago(p.created_at)}</div></div>
+      ${(p.author_id===state.me.id||isHost())?`<button class="btn ghost sm" onclick="delPost('${p.id}')">Suppr.</button>`:''}
+    </div>
+    ${p.titre?`<h3>${esc(p.titre)}</h3>`:''}
+    <div class="post-body" ${full?'':`style="cursor:pointer" onclick="go('#/post/${p.id}')"`}>${esc(full||p.contenu.length<420?p.contenu:p.contenu.slice(0,420)+'…')}</div>
+    <div class="post-actions">
+      <span class="${liked?'liked':''}" onclick="toggleLike('${p.id}',${liked})">♥ ${lks.length}</span>
+      <span onclick="go('#/post/${p.id}')">💬 ${comms.length} ${comms.some(c=>c.is_bot)?'· ✦ le double a répondu':''}</span>
+      ${isHost()?`<span onclick="pinPost('${p.id}',${!p.pinned})">${p.pinned?'Désépingler':'Épingler'}</span>`:''}
+    </div></div>`;
+}
+async function publishPost(){
+  const contenu=document.getElementById('np-contenu').value.trim(); if(!contenu) return toast('Écris quelque chose 🙂');
+  const btn=document.getElementById('np-btn'); btn.disabled=true;
+  const ask=document.getElementById('np-ask')?.checked||false;
+  try{
+    const p=await db.insert('posts',{space_id:document.getElementById('np-space').value,author_id:state.me.id,titre:document.getElementById('np-titre').value.trim(),contenu,ask_double:ask,pinned:false});
+    if(ask){ toast('Publié. Le double rédige sa réponse…'); try{ await askDouble('post',contenu,p.id); }catch(e){ toast(e.message); } }
+    else toast('Publié ✨');
+    go('#/post/'+p.id);
+  } finally { btn.disabled=false; }
+}
+async function toggleLike(id,liked){ liked?await db.remove('likes',{post_id:id,user_id:state.me.id}):await db.insert('likes',{post_id:id,user_id:state.me.id}); route(); }
+async function pinPost(id,v){ await db.update('posts',{id},{pinned:v}); route(); }
+async function delPost(id){ if(!confirm('Supprimer ce post ?')) return; await db.remove('posts',{id}); if(DEMO){LOCAL.comments=LOCAL.comments.filter(c=>c.post_id!==id);saveLocal();} go('#/fil'); route(); }
+
+async function viewPost(id){
+  const post=(await db.list('posts',{id}))[0]; if(!post) return '<div class="empty">Post introuvable.</div>';
+  const [spaces,comms,lks]=await Promise.all([db.list('spaces',null,'ordre'),db.list('comments',{post_id:id}),db.list('likes',{post_id:id},null)]);
+  return `<button class="link" onclick="history.back()" style="margin-bottom:14px">← Retour</button>
+    ${postCard(post,spaces,comms,lks,true)}
+    <div class="card">
+      <div class="eyebrow">${comms.length} réponse${comms.length>1?'s':''}</div>
+      ${comms.map(c=>{const a=state.profiles[c.author_id];
+        return `<div class="comment ${c.is_bot?'bot':''}">${c.is_bot?avatar(null,'sm'):avatar(a,'sm')}
+          <div class="grow"><div class="row" style="gap:7px;margin-bottom:4px"><b style="font-size:13.5px">${c.is_bot?'Le double de '+esc(state.persona.prenom):esc(a?.prenom||'Ancienne membre')}</b>
+          ${c.is_bot?'<span class="tag-ia">IA</span>':''}<span class="muted">${ago(c.created_at)}</span>
+          ${(c.author_id===state.me.id||isHost())?`<button class="link" style="margin-left:auto;font-size:11px" onclick="delComment('${c.id}','${id}')">suppr.</button>`:''}</div>
+          <div class="bubble post-body" style="font-size:14px">${esc(c.contenu)}</div></div></div>`;}).join('')}
+      <div class="row" style="margin-top:14px;align-items:flex-start">${avatar(state.me,'sm')}
+        <div class="grow"><textarea id="nc" placeholder="Ta réponse…" style="min-height:60px"></textarea>
+        <div class="row" style="margin-top:8px;justify-content:flex-end">
+          <button class="btn ghost sm" id="nc-bot" onclick="botReply('${id}')">✦ Demander au double</button>
+          <button class="btn sm" onclick="addComment('${id}')">Répondre</button></div></div></div>
+    </div>`;
+}
+async function addComment(pid){ const t=document.getElementById('nc').value.trim(); if(!t) return; await db.insert('comments',{post_id:pid,author_id:state.me.id,is_bot:false,contenu:t}); route(); }
+async function delComment(id){ await db.remove('comments',{id}); route(); }
+async function botReply(pid){
+  const b=document.getElementById('nc-bot'); b.disabled=true; b.textContent='✦ Le double écrit…';
+  const post=(await db.list('posts',{id:pid}))[0];
+  try{ await askDouble('post',post.contenu,pid); }catch(e){ toast(e.message); }
+  route();
+}
+
+/* =====================================================================
+   ACCOMPAGNEMENT
+   ===================================================================== */
+function daysSinceJoin(){ return Math.floor((Date.now()-new Date(state.me.created_at||Date.now()))/86400000); }
+const isUnlocked = m => isHost() || daysSinceJoin() >= (m.unlock_day||0);
+async function viewProgramme(){
+  const [mods,less,prog]=await Promise.all([db.list('modules',null,'ordre'),db.list('lessons',null,'ordre'),db.list('progress',{user_id:state.me.id},null)]);
+  const done=new Set(prog.map(p=>p.lesson_id));
+  const total=less.length, nb=less.filter(l=>done.has(l.id)).length;
+  const s=seasonOf(state.me), reco=mods.find(m=>m.saison===s && isUnlocked(m));
+  return `<div class="eyebrow">Ton parcours</div><h1 class="h1">Accompagnement</h1>
+    <p class="lead">Avance à ton rythme. Pas de retard possible ici : il y a juste ta saison et ce qu'elle permet.</p>
+    <div class="card"><div class="row"><div class="grow"><b>${nb} / ${total} leçons</b> <span class="muted">· ${total?Math.round(nb/total*100):0} %</span></div></div>
+      <div class="progress" style="margin-top:10px"><div style="width:${total?nb/total*100:0}%"></div></div></div>
+    ${reco?`<div class="card" style="background:${SEASONS[s].bg};border-color:transparent">
+      <div class="eyebrow" style="color:${SEASONS[s].col};opacity:1">Conseillé pour ton ${SEASONS[s].name.toLowerCase()}</div>
+      <h3>${esc(reco.titre)}</h3><p style="font-size:13.5px;opacity:.8;margin-bottom:10px">${SEASONS[s].conseil}</p>
+      <button class="btn sm" onclick="go('#/module/${reco.id}')">Y aller</button></div>`:''}
+    ${mods.map(m=>{const ls=less.filter(l=>l.module_id===m.id), d=ls.filter(l=>done.has(l.id)).length, ok=isUnlocked(m);
+      return `<div class="card ${ok?'':'locked'}" style="cursor:${ok?'pointer':'default'}" ${ok?`onclick="go('#/module/${m.id}')"`:''}>
+        <div class="row"><div class="grow"><h3>${esc(m.titre)}</h3></div>${m.saison?`<span class="season" style="background:${SEASONS[m.saison].bg};color:${SEASONS[m.saison].col}">${SEASONS[m.saison].name}</span>`:''}</div>
+        <p style="font-size:13.5px;opacity:.75;margin-bottom:10px">${esc(m.description)}</p>
+        ${ok?`<div class="progress"><div style="width:${ls.length?d/ls.length*100:0}%"></div></div><div class="muted" style="margin-top:6px">${d}/${ls.length} leçons</div>`
+            :`<div class="muted">🔒 S'ouvre dans ${(m.unlock_day||0)-daysSinceJoin()} jour(s)</div>`}
+      </div>`;}).join('') || '<div class="empty">Le programme arrive bientôt.</div>'}`;
+}
+async function viewModule(id){
+  const m=(await db.list('modules',{id}))[0]; if(!m) return '<div class="empty">Module introuvable.</div>';
+  if(!isUnlocked(m)) return '<div class="empty">🔒 Ce module n\'est pas encore ouvert.</div>';
+  const [ls,prog]=await Promise.all([db.list('lessons',{module_id:id},'ordre'),db.list('progress',{user_id:state.me.id},null)]);
+  const done=new Set(prog.map(p=>p.lesson_id));
+  return `<button class="link" onclick="go('#/accompagnement')" style="margin-bottom:14px">← Accompagnement</button>
+    <h1 class="h1">${esc(m.titre)}</h1><p class="lead">${esc(m.description)}</p>
+    <div class="card">${ls.map((l,i)=>`<div class="lesson" onclick="go('#/lecon/${l.id}')" style="${i===0?'border-top:none':''}">
+      <div class="check ${done.has(l.id)?'done':''}">${done.has(l.id)?'✓':''}</div><div class="grow">${esc(l.titre)}</div><span class="muted">→</span></div>`).join('')||'<div class="empty">Aucune leçon pour l\'instant.</div>'}</div>`;
+}
+function embed(url){
+  if(!url) return '';
+  let m=url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([\w-]{6,})/); if(m) return `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${m[1]}" allowfullscreen></iframe></div>`;
+  m=url.match(/vimeo\.com\/(\d+)/); if(m) return `<div class="video"><iframe src="https://player.vimeo.com/video/${m[1]}" allowfullscreen></iframe></div>`;
+  return `<p style="margin:12px 0"><a href="${esc(url)}" target="_blank" rel="noopener" class="btn ghost sm" style="text-decoration:none">▶ Voir la vidéo</a></p>`;
+}
+async function viewLesson(id){
+  const l=(await db.list('lessons',{id}))[0]; if(!l) return '<div class="empty">Leçon introuvable.</div>';
+  const m=(await db.list('modules',{id:l.module_id}))[0]; if(m && !isUnlocked(m)) return '<div class="empty">🔒 Pas encore ouverte.</div>';
+  const siblings=await db.list('lessons',{module_id:l.module_id},'ordre');
+  const idx=siblings.findIndex(x=>x.id===id), next=siblings[idx+1];
+  const done=(await db.list('progress',{user_id:state.me.id,lesson_id:id},null)).length>0;
+  return `<button class="link" onclick="go('#/module/${l.module_id}')" style="margin-bottom:14px">← ${esc(m?.titre||'Module')}</button>
+    <div class="eyebrow">Leçon ${idx+1} / ${siblings.length}</div><h1 class="h1">${esc(l.titre)}</h1>
+    ${embed(l.video_url)}
+    <div class="card"><div class="post-body">${esc(l.contenu)}</div></div>
+    <div class="row wrap">
+      <button class="btn ${done?'ghost':''}" onclick="toggleDone('${id}',${done})">${done?'✓ Terminée':'Marquer comme terminée'}</button>
+      ${next?`<button class="btn ghost" onclick="go('#/lecon/${next.id}')">Leçon suivante →</button>`:''}
+      <div class="grow"></div><button class="btn gold sm" onclick="go('#/double')">✦ Une question ? Demande au double</button>
+    </div>`;
+}
+async function toggleDone(id,done){ done?await db.remove('progress',{user_id:state.me.id,lesson_id:id}):await db.insert('progress',{user_id:state.me.id,lesson_id:id}); if(!done) toast('Bien joué 🌱'); route(); }
+
+/* =====================================================================
+   LIVES
+   ===================================================================== */
+async function viewLives(){
+  const ev=await db.list('events',null,'starts_at');
+  const now=Date.now(), up=ev.filter(e=>new Date(e.starts_at)>now-e.duree_min*60000), past=ev.filter(e=>!up.includes(e)).reverse();
+  const card=(e,p)=>`<div class="card"><div class="row wrap"><div class="grow"><div class="eyebrow">${fmtDT(e.starts_at)} · ${e.duree_min} min</div><h3>${esc(e.titre)}</h3>
+    <p style="font-size:13.5px;opacity:.75">${esc(e.description)}</p></div>
+    <div class="row">${e.lien?`<a class="btn sm" style="text-decoration:none" href="${esc(e.lien)}" target="_blank" rel="noopener">${p?'Replay':'Rejoindre'}</a>`:''}
+    ${p?'':`<button class="btn ghost sm" onclick="ics('${e.id}')">+ Agenda</button>`}
+    ${isHost()?`<button class="btn ghost sm" onclick="delEvent('${e.id}')">Suppr.</button>`:''}</div></div></div>`;
+  return `<div class="eyebrow">Ensemble</div><h1 class="h1">Lives & cercles</h1><p class="lead">Les rendez-vous en direct. Les replays restent ici.</p>
+    ${up.map(e=>card(e,false)).join('')||'<div class="empty">Pas de live programmé.</div>'}
+    ${past.length?`<div class="eyebrow" style="margin-top:24px">Replays</div>`+past.map(e=>card(e,true)).join(''):''}`;
+}
+async function ics(id){
+  const e=(await db.list('events',{id}))[0]; const f=d=>new Date(d).toISOString().replace(/[-:]/g,'').split('.')[0]+'Z';
+  const end=new Date(new Date(e.starts_at).getTime()+e.duree_min*60000);
+  const txt=`BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Le Cercle//FR\r\nBEGIN:VEVENT\r\nUID:${e.id}@lecercle\r\nDTSTAMP:${f(new Date())}\r\nDTSTART:${f(e.starts_at)}\r\nDTEND:${f(end)}\r\nSUMMARY:${e.titre}\r\nDESCRIPTION:${(e.description+' '+e.lien).replace(/\n/g,' ')}\r\nEND:VEVENT\r\nEND:VCALENDAR`;
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([txt],{type:'text/calendar'})); a.download='live.ics'; a.click();
+}
+async function delEvent(id){ if(confirm('Supprimer ce live ?')){ await db.remove('events',{id}); route(); } }
+
+/* =====================================================================
+   MON DOUBLE (chat privé)
+   ===================================================================== */
+async function viewDouble(){
+  const msgs=await db.list('bot_messages',{user_id:state.me.id});
+  const s=seasonOf(state.me), name=esc(state.persona.prenom);
+  return `<div class="eyebrow">Disponible 24/7</div><h1 class="h1">Le double de ${name}</h1>
+    <p class="lead">Une IA nourrie de la méthode, de la voix et des réponses de ${name}. Quand elle ne sait pas, elle transmet à ${name} en personne.</p>
+    ${DEMO?`<div class="banner">Mode démo : le double répond à partir de la base de connaissances. Une fois Claude branché (voir le README), il répond vraiment, avec ta voix.</div>`:''}
+    <div class="card" style="padding:14px">
+      <div class="chat" id="chat">
+        <div class="msg bot">Salut ${esc(state.me.prenom)} 👋 ${s?`Tu es en ${SEASONS[s].name.toLowerCase()} en ce moment. `:''}Pose-moi ta question sur ton business, ton organisation, ton cycle… je te réponds comme ${name} le ferait.</div>
+        ${msgs.map(m=>`<div class="msg ${m.role==='user'?'me':'bot'}">${esc(m.contenu)}</div>`).join('')}
+      </div>
+      <div class="row" style="margin-top:10px;align-items:flex-end">
+        <textarea id="dq" placeholder="Ta question…" style="min-height:48px" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendDouble()}"></textarea>
+        <button class="btn" id="dq-btn" onclick="sendDouble()">Envoyer</button>
+      </div>
+      <div class="row" style="justify-content:space-between;margin-top:8px">
+        <span class="muted">Réponses générées par IA · pas de conseil médical</span>
+        ${msgs.length?`<button class="link" style="font-size:12px" onclick="clearDouble()">Effacer la conversation</button>`:''}
+      </div>
+    </div>`;
+}
+afterRender.double = () => { const c=document.getElementById('chat'); c.scrollTop=c.scrollHeight; };
+async function sendDouble(){
+  const ta=document.getElementById('dq'), text=ta.value.trim(); if(!text) return;
+  const chat=document.getElementById('chat'), btn=document.getElementById('dq-btn');
+  ta.value=''; btn.disabled=true;
+  chat.insertAdjacentHTML('beforeend',`<div class="msg me">${esc(text)}</div><div class="msg bot typing" id="typing">Le double réfléchit…</div>`);
+  chat.scrollTop=chat.scrollHeight;
+  try{
+    const r=await askDouble('dm',text);
+    document.getElementById('typing').outerHTML=`<div class="msg bot">${esc(r.answer)}</div>`;
+    if(r.escalated) toast(`Question transmise à ${state.persona.prenom}`);
+  }catch(e){ document.getElementById('typing').outerHTML=`<div class="msg bot">${esc(e.message)}</div>`; }
+  btn.disabled=false; chat.scrollTop=chat.scrollHeight;
+}
+async function clearDouble(){ if(!confirm('Effacer ta conversation avec le double ?')) return; await db.remove('bot_messages',{user_id:state.me.id}); route(); }
+
+/* =====================================================================
+   MEMBRES + PROFIL
+   ===================================================================== */
+async function viewMembres(){
+  const ps=Object.values(state.profiles);
+  return `<div class="eyebrow">${ps.length} membres</div><h1 class="h1">Les femmes du Cercle</h1><p class="lead">Qui est là, d'où elle bosse, et dans quelle saison elle est aujourd'hui.</p>
+    <div class="grid2">${ps.map(p=>`<div class="card"><div class="row">${avatar(p)}<div class="grow"><div class="row" style="gap:7px"><b>${esc(p.prenom)}</b>${p.role==='host'?'<span class="tag-ia" style="background:var(--gold);color:var(--bordeaux)">FONDATRICE</span>':''}${seasonBadge(p)}</div>
+      <div class="muted">${esc(p.ville||'')}</div></div></div><p style="font-size:13px;opacity:.8;margin-top:10px">${esc(p.bio||'')}</p></div>`).join('')}</div>`;
+}
+async function viewMoi(){
+  const p=state.me, s=seasonOf(p);
+  return `<div class="eyebrow">Mon profil</div><h1 class="h1">${esc(p.prenom)}</h1>
+    ${s?`<div class="card" style="background:${SEASONS[s].bg};border-color:transparent"><div class="eyebrow" style="color:${SEASONS[s].col};opacity:1">Aujourd'hui : ${SEASONS[s].name} · ${SEASONS[s].sub}</div><p style="font-size:14px">${SEASONS[s].conseil}</p></div>`:''}
+    <div class="card">
+      <div class="grid2"><div><label>Prénom</label><input id="pf-prenom" value="${esc(p.prenom)}"></div><div><label>Où tu bosses</label><input id="pf-ville" value="${esc(p.ville||'')}"></div></div>
+      <label>En 2 lignes, qui tu es</label><textarea id="pf-bio">${esc(p.bio||'')}</textarea>
+      <label>Couleur</label><input id="pf-couleur" type="color" value="${esc(p.couleur||'#C98A9A')}" style="height:40px;width:80px;padding:4px">
+    </div>
+    <div class="card"><h3>Mon cycle</h3><p class="muted" style="margin-bottom:6px">Sert à calculer ta saison et à adapter les conseils du double. Tu restes maîtresse de ce que tu partages.</p>
+      <div class="grid2"><div><label>Premier jour des dernières règles</label><input id="pf-start" type="date" value="${esc(p.cycle_start||'')}"></div>
+      <div class="row"><div><label>Durée du cycle</label><input id="pf-cl" type="number" min="20" max="45" value="${p.cycle_length||28}"></div><div><label>Durée des règles</label><input id="pf-pl" type="number" min="2" max="10" value="${p.period_length||5}"></div></div></div>
+      <label class="sw"><input type="checkbox" id="pf-share" ${p.share_season!==false?'checked':''}> Afficher ma saison aux autres membres</label>
+    </div>
+    <button class="btn" onclick="saveMoi()">Enregistrer</button>
+    ${!DEMO?`<button class="btn ghost" style="margin-left:8px" onclick="logout()">Se déconnecter</button>`:''}`;
+}
+async function saveMoi(){
+  const v=id=>document.getElementById(id).value;
+  const patch={prenom:v('pf-prenom').trim()||state.me.prenom,ville:v('pf-ville').trim(),bio:v('pf-bio').trim(),couleur:v('pf-couleur'),
+    cycle_start:v('pf-start')||null,cycle_length:+v('pf-cl')||28,period_length:+v('pf-pl')||5,share_season:document.getElementById('pf-share').checked};
+  await db.update('profiles',{id:state.me.id},patch); Object.assign(state.me,patch); await loadCommon(); toast('Profil enregistré'); route();
+}
+
+/* =====================================================================
+   ESPACE FONDATRICE (admin)
+   ===================================================================== */
+async function viewAdmin(tab='double'){
+  if(!isHost()) return '<div class="empty">Réservé à la fondatrice.</div>';
+  const tabs=[['double','✦ Le double'],['savoir','Base de connaissances'],['reprendre',`À reprendre${state.escCount?' ('+state.escCount+')':''}`],['programme','Programme'],['lives','Lives'],['espaces','Espaces'],['membres','Membres']];
+  let body='';
+  if(tab==='double'){
+    const p=state.persona, f=(k,l,ph,big)=>`<label>${l}</label>${big?`<textarea id="ps-${k}" placeholder="${ph}" style="min-height:${big}px">${esc(p[k]||'')}</textarea>`:`<input id="ps-${k}" placeholder="${ph}" value="${esc(p[k]||'')}">`}`;
+    body=`<div class="card"><h3>Qui parle quand le double parle</h3><p class="muted">Plus tu es précise, plus il sonne comme toi. Il se présente toujours comme une IA.</p>
+      <label class="sw"><input type="checkbox" id="ps-enabled" ${state.botEnabled?'checked':''}> Double actif</label>
+      ${f('prenom','Ton prénom','Ex : Camille')}
+      ${f('bio','Qui tu es','Ton parcours, ton positionnement',90)}
+      ${f('ton','Ta voix','Comment tu parles : franc-parler, tutoiement, images…',100)}
+      ${f('expressions','Tes expressions signature','« On ralentit pour aller plus loin »…',60)}
+      ${f('interdits',"Ce que tu ne dis jamais",'Jargon, promesses, sujets…',60)}
+      ${f('methode','Ta méthode et tes convictions','Les piliers de ton accompagnement',110)}
+      ${f('offre','Ton offre (infos factuelles)','Formules, prix, modalités. Il n\'inventera rien d\'autre.',90)}
+      <button class="btn" style="margin-top:14px" onclick="savePersona()">Enregistrer la voix du double</button></div>`;
+  }
+  if(tab==='savoir'){
+    const kb=await db.list('knowledge',null,'question');
+    body=`<div class="card"><h3>Ajouter une réponse validée</h3><p class="muted">Les questions qu'on te pose tout le temps. Le double s'en sert en priorité.</p>
+      <label>Question</label><input id="kb-q"><label>Ta réponse</label><textarea id="kb-a"></textarea><label>Mots-clés (optionnel)</label><input id="kb-t" placeholder="prix, paiement, tarif">
+      <button class="btn" style="margin-top:12px" onclick="addKB()">Ajouter</button></div>
+      ${kb.map(k=>`<div class="card"><div class="row"><b class="grow">${esc(k.question)}</b><button class="btn ghost sm" onclick="delRow('knowledge','${k.id}')">Suppr.</button></div><p style="font-size:13.5px;margin-top:6px;opacity:.8">${esc(k.reponse)}</p></div>`).join('')}`;
+  }
+  if(tab==='reprendre'){
+    const es=await db.list('escalations',{resolved:false},'created_at',false);
+    body=`<p class="lead">Les questions où le double a préféré te laisser la main.</p>`+(es.map(e=>`<div class="card"><div class="row">${avatar(state.profiles[e.user_id],'sm')}
+      <div class="grow"><b>${esc(state.profiles[e.user_id]?.prenom||'Membre')}</b> <span class="muted">· ${e.source==='post'?'dans le fil':'en privé avec le double'} · ${ago(e.created_at)}</span></div></div>
+      <p class="post-body" style="margin:10px 0">${esc(e.question)}</p>
+      <div class="row">${e.post_id?`<button class="btn sm" onclick="go('#/post/${e.post_id}')">Répondre dans le fil</button>`:`<span class="muted grow">Réponds-lui en message direct ou ajoute la réponse à ta base de connaissances.</span>`}
+      <button class="btn ghost sm" onclick="resolveEsc('${e.id}')">Traité ✓</button></div></div>`).join('')||'<div class="empty">Rien en attente. Le double gère 🙌</div>');
+  }
+  if(tab==='programme'){
+    const [mods,less]=await Promise.all([db.list('modules',null,'ordre'),db.list('lessons',null,'ordre')]);
+    const so=`<option value="">Toutes saisons</option>`+Object.entries(SEASONS).map(([k,v])=>`<option value="${k}">${v.name}</option>`).join('');
+    body=`<div class="card"><h3>Nouveau module</h3><div class="grid2"><div><label>Titre</label><input id="mo-t"></div><div class="row"><div><label>Saison idéale</label><select id="mo-s">${so}</select></div><div><label>Ouvert à J+</label><input id="mo-u" type="number" value="0" min="0"></div></div></div>
+      <label>Description</label><textarea id="mo-d" style="min-height:50px"></textarea><button class="btn" style="margin-top:10px" onclick="addModule()">Créer le module</button></div>
+      ${mods.map(m=>`<div class="card"><div class="row"><h3 class="grow">${esc(m.titre)}</h3><span class="muted">J+${m.unlock_day||0}</span><button class="btn ghost sm" onclick="delRow('modules','${m.id}')">Suppr.</button></div>
+        ${less.filter(l=>l.module_id===m.id).map(l=>`<div class="lesson"><div class="grow">${esc(l.titre)} ${l.video_url?'<span class="muted">· vidéo</span>':''}</div><button class="link" style="font-size:12px" onclick="delRow('lessons','${l.id}')">suppr.</button></div>`).join('')}
+        <details style="margin-top:10px"><summary style="cursor:pointer;font-size:13px;font-weight:600">+ Ajouter une leçon</summary>
+          <label>Titre</label><input id="le-t-${m.id}"><label>Lien vidéo (YouTube, Vimeo, Drive…)</label><input id="le-v-${m.id}">
+          <label>Contenu</label><textarea id="le-c-${m.id}"></textarea><button class="btn sm" style="margin-top:8px" onclick="addLesson('${m.id}')">Ajouter</button></details></div>`).join('')}`;
+  }
+  if(tab==='lives'){
+    body=`<div class="card"><h3>Programmer un live</h3><div class="grid2"><div><label>Titre</label><input id="ev-t"></div><div class="row"><div><label>Date et heure</label><input id="ev-d" type="datetime-local"></div><div><label>Durée (min)</label><input id="ev-m" type="number" value="60"></div></div></div>
+      <label>Lien (Zoom, Meet… ou replay)</label><input id="ev-l"><label>Description</label><textarea id="ev-x" style="min-height:50px"></textarea>
+      <button class="btn" style="margin-top:10px" onclick="addEvent()">Programmer</button></div><p class="muted">Les lives apparaissent dans l'onglet Lives.</p>`;
+  }
+  if(tab==='espaces'){
+    const sp=await db.list('spaces',null,'ordre');
+    body=`<div class="card"><h3>Nouvel espace</h3><div class="row"><input id="sp-e" placeholder="Emoji" style="width:80px"><input id="sp-n" placeholder="Nom"></div>
+      <label>Description</label><input id="sp-d"><label class="sw"><input type="checkbox" id="sp-h"> Seule toi peux y publier</label>
+      <button class="btn" style="margin-top:10px" onclick="addSpace(${sp.length})">Créer</button></div>
+      ${sp.map(s=>`<div class="card row"><span style="font-size:20px">${esc(s.emoji)}</span><div class="grow"><b>${esc(s.nom)}</b><div class="muted">${esc(s.description)}${s.host_only_post?' · annonces':''}</div></div><button class="btn ghost sm" onclick="delRow('spaces','${s.id}')">Suppr.</button></div>`).join('')}`;
+  }
+  if(tab==='membres'){
+    const [less,prog]=await Promise.all([db.list('lessons',null,null),db.list('progress',null,null)]);
+    body=`<div class="card">${Object.values(state.profiles).filter(p=>p.role!=='host').map(p=>{const n=prog.filter(x=>x.user_id===p.id).length;
+      return `<div class="lesson" style="cursor:default">${avatar(p,'sm')}<div class="grow"><b>${esc(p.prenom)}</b> ${seasonBadge(p)}<div class="muted">Arrivée ${p.created_at?ago(p.created_at):''}</div></div>
+        <div style="width:120px"><div class="progress"><div style="width:${less.length?n/less.length*100:0}%"></div></div><div class="muted" style="text-align:right">${n}/${less.length}</div></div></div>`;}).join('')||'<div class="empty">Pas encore de membres.</div>'}</div>
+      ${!DEMO?`<p class="muted">Pour inviter : envoie le lien de cette page. Chaque inscrite devient membre automatiquement.</p>`:''}`;
+  }
+  return `<div class="eyebrow">Espace fondatrice</div><h1 class="h1">Les coulisses</h1>
+    <div class="tabs">${tabs.map(([k,l])=>`<span class="chip ${k===tab?'on':''}" onclick="go('#/admin/${k}')">${l}</span>`).join('')}</div>${body}`;
+}
+async function savePersona(){
+  const persona={}; ['prenom','bio','ton','expressions','interdits','methode','offre'].forEach(k=>persona[k]=document.getElementById('ps-'+k).value.trim());
+  const enabled=document.getElementById('ps-enabled').checked;
+  await db.update('bot_settings',{id:1},{persona,enabled}); state.persona=persona; state.botEnabled=enabled; toast('Voix du double enregistrée ✦');
+}
+async function addKB(){ const q=document.getElementById('kb-q').value.trim(), a=document.getElementById('kb-a').value.trim(); if(!q||!a) return toast('Question et réponse obligatoires');
+  await db.insert('knowledge',{question:q,reponse:a,tags:document.getElementById('kb-t').value.trim()}); route(); }
+async function delRow(t,id){ if(!confirm('Supprimer ?')) return; await db.remove(t,{id}); if(DEMO&&t==='modules'){LOCAL.lessons=LOCAL.lessons.filter(l=>l.module_id!==id);saveLocal();} route(); }
+async function resolveEsc(id){ await db.update('escalations',{id},{resolved:true}); state.escCount=Math.max(0,state.escCount-1); route(); }
+async function addModule(){ const t=document.getElementById('mo-t').value.trim(); if(!t) return toast('Titre obligatoire');
+  const n=(await db.list('modules',null,null)).length;
+  await db.insert('modules',{titre:t,description:document.getElementById('mo-d').value.trim(),saison:document.getElementById('mo-s').value||null,unlock_day:+document.getElementById('mo-u').value||0,ordre:n+1}); route(); }
+async function addLesson(mid){ const t=document.getElementById('le-t-'+mid).value.trim(); if(!t) return toast('Titre obligatoire');
+  const n=(await db.list('lessons',{module_id:mid},null)).length;
+  await db.insert('lessons',{module_id:mid,titre:t,video_url:document.getElementById('le-v-'+mid).value.trim(),contenu:document.getElementById('le-c-'+mid).value.trim(),ordre:n+1}); toast('Leçon ajoutée'); route(); }
+async function addEvent(){ const t=document.getElementById('ev-t').value.trim(), d=document.getElementById('ev-d').value; if(!t||!d) return toast('Titre et date obligatoires');
+  await db.insert('events',{titre:t,starts_at:new Date(d).toISOString(),duree_min:+document.getElementById('ev-m').value||60,lien:document.getElementById('ev-l').value.trim(),description:document.getElementById('ev-x').value.trim()}); toast('Live programmé'); go('#/lives'); }
+async function addSpace(n){ const nom=document.getElementById('sp-n').value.trim(); if(!nom) return toast('Nom obligatoire');
+  await db.insert('spaces',{nom,emoji:document.getElementById('sp-e').value.trim()||'✦',description:document.getElementById('sp-d').value.trim(),ordre:n,host_only_post:document.getElementById('sp-h').checked}); route(); }
+
+/* =====================================================================
+   DÉMARRAGE
+   ===================================================================== */
+async function boot(){
+  if(DEMO){
+    const id=localStorage.getItem('cercle_demo_me')||'host';
+    state.me=LOCAL.profiles.find(p=>p.id===id)||LOCAL.profiles[0];
+  } else {
+    const {data:{session}}=await sb.auth.getSession();
+    if(!session){ state.me=null; return renderAuth(); }
+    const {data}=await sb.from('profiles').select('*').eq('id',session.user.id).single();
+    state.me=data||{id:session.user.id,prenom:'Nouvelle',role:'member'};
+  }
+  await loadCommon();
+  route();
+}
+boot();
+</script>
+</body>
+</html>
