@@ -848,6 +848,7 @@ async function finishSignup(){
     const todayStr=isoLocal(new Date());
     state.cycleStart=todayStr; state.cycleLength=28; state.periodLength=5; state.periods=[todayStr];
     await persistState();
+    syncSystemeIO();
     enterApp();
   } else {
     const {data, error} = await sb.auth.signInWithPassword({ email, password });
@@ -855,8 +856,20 @@ async function finishSignup(){
     if(error){ errEl.textContent="Email ou mot de passe incorrect."; return; }
     currentUserId = data.user.id;
     await loadState();
+    syncSystemeIO();
     enterApp();
   }
+}
+// Systeme.io : la page appelle l'Edge Function, la clé API reste côté serveur.
+async function syncSystemeIO(){
+  try{
+    const { data } = await sb.auth.getSession();
+    if(!data || !data.session) return; // email pas encore confirmé : on réessaiera à la connexion
+    const u = data.session.user;
+    if(!u.user_metadata || !u.user_metadata.marketing_consent) return;
+    if(u.app_metadata && u.app_metadata.systeme_io_contact_id) return;
+    await sb.functions.invoke('systeme-io-sync', { method:'POST' });
+  }catch(e){ console.warn('Synchro Systeme.io non effectuée', e); }
 }
 function enterApp(){
   document.getElementById('signup').classList.add('hidden');
@@ -885,6 +898,7 @@ async function loadState(){
     currentUserId = data.session.user.id;
     await loadState();
     document.getElementById('splash').classList.add('hidden');
+    syncSystemeIO();
     enterApp();
   }
 })();
