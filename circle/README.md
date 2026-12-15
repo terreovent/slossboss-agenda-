@@ -50,7 +50,27 @@ En démo, le double pioche seulement dans la base de connaissances. Le vrai cerv
    (à lancer depuis le dossier `circle/`)
 3. Va dans *Espace fondatrice → Le double*, remplis ta voix, ajoute 10-20 réponses dans la base de connaissances. Plus c'est précis, plus il sonne comme toi.
 
-**d. Mettre en ligne**
+**d. Les mails (Brevo, boîte française, gratuit jusqu'à 300 mails/jour)**
+1. Crée un compte sur [brevo.com](https://www.brevo.com) et valide ton adresse d'expédition (*Expéditeurs & IP*).
+2. Crée une clé API (*SMTP & API → Clés API*).
+3. Dans le terminal :
+   ```bash
+   supabase secrets set BREVO_API_KEY=xkeysib-... MAIL_FROM=ton@adresse.fr SITE_URL=https://ton-lien-du-cercle
+   supabase functions deploy double
+   supabase functions deploy notify
+   ```
+
+Qui reçoit quoi :
+| Quand | Qui reçoit le mail |
+|---|---|
+| Le double ne sait pas répondre | **toi**, avec la question et un bouton « Répondre » |
+| Le double répond au post d'une cliente | **la cliente** |
+| Tu réponds au post d'une cliente | **la cliente** |
+| Tu réponds à une question transmise (onglet *À reprendre*) | **la cliente** (ta réponse s'affiche aussi dans son chat, en doré « en personne ») |
+
+Chacune peut couper les mails dans *Mon profil*. Pas de mail pour les réponses du chat privé avec le double : elle les lit en direct.
+
+**e. Mettre en ligne**
 Dépose `index.html` sur Netlify (glisser-déposer), Vercel, GitHub Pages ou ton hébergeur. Envoie le lien à tes clientes : chaque inscrite devient membre.
 
 ## Coûts à prévoir
@@ -60,6 +80,6 @@ Dépose `index.html` sur Netlify (glisser-déposer), Vercel, GitHub Pages ou ton
 
 ## À ajouter ensuite (si besoin)
 - Paiement / accès réservé aux clientes payantes (Stripe ou Systeme.io → inscription)
-- Notifications email (nouveau post, réponse, live dans 1 h)
+- Mail de rappel « live dans 1 h »
 - Messages privés entre membres
 - Lier l'agenda SlowBoss (`../index.html`) pour partager le même cycle

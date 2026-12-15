@@ -5,6 +5,7 @@
 // =====================================================================
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { hostRecipient, recipient, sendMail, siteUrl } from "../_shared/mail.ts";
 
 const MODEL = "claude-opus-5-5";
 const ESCALATE = "[TRANSMETTRE]";
@@ -133,8 +134,16 @@ Deno.serve(async (req) => {
     const escalated = answer.includes(ESCALATE);
     answer = answer.replaceAll(ESCALATE, "").trim();
 
+    const hostName = settings.persona?.prenom || "la fondatrice";
     if (mode === "post" && post_id) {
       await admin.from("comments").insert({ post_id, author_id: null, is_bot: true, contenu: answer });
+      // Mail à l'autrice du post (sauf si c'est la fondatrice)
+      const { data: post } = await admin.from("posts").select("author_id, titre").eq("id", post_id).single();
+      const { data: author } = await admin.from("profiles").select("role").eq("id", post?.author_id).single();
+      if (post?.author_id && author?.role !== "host") {
+        const to = await recipient(admin, post.author_id);
+        if (to) await sendMail(to, `Le double de ${hostName} t'a répondu`, `Le double de ${hostName} (IA) a répondu à ton post${post.titre ? " « " + post.titre + " »" : ""} :`, answer, { label: "Voir la conversation", url: siteUrl("post/" + post_id) });
+      }
     } else {
       await admin.from("bot_messages").insert([
         { user_id: user.id, role: "user", contenu: text },
@@ -143,6 +152,9 @@ Deno.serve(async (req) => {
     }
     if (escalated) {
       await admin.from("escalations").insert({ user_id: user.id, source: mode === "post" ? "post" : "dm", post_id: post_id || null, question: text });
+      // Mail à la fondatrice : le double n'a pas su répondre
+      const host = await hostRecipient(admin);
+      if (host) await sendMail(host, `❓ ${me?.prenom || "Une membre"} attend ta réponse`, `Le double n'a pas su répondre à ${me?.prenom || "une membre"}${mode === "post" ? " dans le fil" : " en privé"}. Sa question :`, text, { label: "Répondre", url: siteUrl("admin/reprendre") });
     }
     return json({ answer, escalated });
   } catch (e) {

@@ -15,6 +15,7 @@ create table if not exists public.profiles (
   cycle_length  int default 28,
   period_length int default 5,
   share_season  boolean default true, -- afficher sa saison aux autres membres
+  email_notifs  boolean default true, -- recevoir un mail quand on lui répond
   created_at    timestamptz default now()
 );
 
@@ -114,6 +115,7 @@ create table if not exists public.bot_messages (
   id uuid primary key default gen_random_uuid(),
   user_id uuid references public.profiles(id) on delete cascade,
   role text check (role in ('user','assistant')),
+  from_host boolean default false,   -- réponse écrite par la fondatrice en personne
   contenu text not null,
   created_at timestamptz default now()
 );

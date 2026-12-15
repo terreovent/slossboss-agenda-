@@ -213,7 +213,14 @@ function seedDemo(){
 const LS_KEY='cercle_demo_v1';
 let LOCAL = null;
 if(DEMO){ try{ LOCAL=JSON.parse(localStorage.getItem(LS_KEY)); }catch(e){} if(!LOCAL) { LOCAL=seedDemo(); localStorage.setItem(LS_KEY,JSON.stringify(LOCAL)); } }
+if(DEMO){ LOCAL.outbox ||= []; }
 const saveLocal = () => localStorage.setItem(LS_KEY, JSON.stringify(LOCAL));
+// Démo : on simule l'envoi de mail (visible dans Espace fondatrice → Mails envoyés)
+function demoMail(toId, subject, contenu){
+  const to=LOCAL.profiles.find(p=>p.id===toId); if(!to || to.email_notifs===false) return;
+  LOCAL.outbox.unshift({id:uid(),to:to.prenom,subject,contenu,created_at:new Date().toISOString()}); saveLocal();
+  setTimeout(()=>toast(`📧 Mail envoyé à ${to.prenom}`),900);
+}
 const matches = (row, m) => Object.entries(m||{}).every(([k,v])=>row[k]===v);
 
 /* =====================================================================
@@ -270,9 +277,16 @@ async function askDouble(mode, text, post_id){
     escalated=true;
   }
   await new Promise(r=>setTimeout(r,700));
-  if(mode==='post') await db.insert('comments',{post_id,author_id:null,is_bot:true,contenu:answer});
+  if(mode==='post'){
+    await db.insert('comments',{post_id,author_id:null,is_bot:true,contenu:answer});
+    const post=LOCAL.posts.find(p=>p.id===post_id);
+    if(post && state.profiles[post.author_id]?.role!=='host') demoMail(post.author_id, `Le double de ${persona.prenom} t'a répondu`, answer);
+  }
   else { await db.insert('bot_messages',{user_id:state.me.id,role:'user',contenu:text}); await db.insert('bot_messages',{user_id:state.me.id,role:'assistant',contenu:answer}); }
-  if(escalated) await db.insert('escalations',{user_id:state.me.id,source:mode==='post'?'post':'dm',post_id:post_id||null,question:text,resolved:false});
+  if(escalated){
+    await db.insert('escalations',{user_id:state.me.id,source:mode==='post'?'post':'dm',post_id:post_id||null,question:text,resolved:false});
+    demoMail('host', `❓ ${state.me.prenom} attend ta réponse`, text);
+  }
   return {answer,escalated};
 }
 
@@ -466,7 +480,15 @@ async function viewPost(id){
           <button class="btn sm" onclick="addComment('${id}')">Répondre</button></div></div></div>
     </div>`;
 }
-async function addComment(pid){ const t=document.getElementById('nc').value.trim(); if(!t) return; await db.insert('comments',{post_id:pid,author_id:state.me.id,is_bot:false,contenu:t}); route(); }
+async function addComment(pid){
+  const t=document.getElementById('nc').value.trim(); if(!t) return;
+  const c=await db.insert('comments',{post_id:pid,author_id:state.me.id,is_bot:false,contenu:t});
+  if(isHost()){
+    if(DEMO){ const post=LOCAL.posts.find(p=>p.id===pid); if(post && post.author_id!==state.me.id) demoMail(post.author_id, `${state.me.prenom} t'a répondu dans le Cercle`, t); }
+    else sb.functions.invoke('notify',{body:{type:'comment',comment_id:c.id}}).then(({data})=>{ if(!data?.error) toast('📧 Elle est prévenue par mail'); });
+  }
+  route();
+}
 async function delComment(id){ await db.remove('comments',{id}); route(); }
 async function botReply(pid){
   const b=document.getElementById('nc-bot'); b.disabled=true; b.textContent='✦ Le double écrit…';
@@ -570,7 +592,9 @@ async function viewDouble(){
     <div class="card" style="padding:14px">
       <div class="chat" id="chat">
         <div class="msg bot">Salut ${esc(state.me.prenom)} 👋 ${s?`Tu es en ${SEASONS[s].name.toLowerCase()} en ce moment. `:''}Pose-moi ta question sur ton business, ton organisation, ton cycle… je te réponds comme ${name} le ferait.</div>
-        ${msgs.map(m=>`<div class="msg ${m.role==='user'?'me':'bot'}">${esc(m.contenu)}</div>`).join('')}
+        ${msgs.map(m=>m.from_host
+          ? `<div class="msg bot" style="background:var(--gold);border-color:transparent"><div style="font-size:11px;font-weight:700;margin-bottom:4px">${name} EN PERSONNE</div>${esc(m.contenu)}</div>`
+          : `<div class="msg ${m.role==='user'?'me':'bot'}">${esc(m.contenu)}</div>`).join('')}
       </div>
       <div class="row" style="margin-top:10px;align-items:flex-end">
         <textarea id="dq" placeholder="Ta question…" style="min-height:48px" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendDouble()}"></textarea>
@@ -621,13 +645,16 @@ async function viewMoi(){
       <div class="row"><div><label>Durée du cycle</label><input id="pf-cl" type="number" min="20" max="45" value="${p.cycle_length||28}"></div><div><label>Durée des règles</label><input id="pf-pl" type="number" min="2" max="10" value="${p.period_length||5}"></div></div></div>
       <label class="sw"><input type="checkbox" id="pf-share" ${p.share_season!==false?'checked':''}> Afficher ma saison aux autres membres</label>
     </div>
+    <div class="card"><h3>Notifications</h3>
+      <label class="sw"><input type="checkbox" id="pf-mail" ${p.email_notifs!==false?'checked':''}> ${isHost()?'Recevoir un mail quand le double me transmet une question':'Recevoir un mail quand on me répond (le double ou '+esc(state.persona.prenom)+')'}</label>
+    </div>
     <button class="btn" onclick="saveMoi()">Enregistrer</button>
     ${!DEMO?`<button class="btn ghost" style="margin-left:8px" onclick="logout()">Se déconnecter</button>`:''}`;
 }
 async function saveMoi(){
   const v=id=>document.getElementById(id).value;
   const patch={prenom:v('pf-prenom').trim()||state.me.prenom,ville:v('pf-ville').trim(),bio:v('pf-bio').trim(),couleur:v('pf-couleur'),
-    cycle_start:v('pf-start')||null,cycle_length:+v('pf-cl')||28,period_length:+v('pf-pl')||5,share_season:document.getElementById('pf-share').checked};
+    cycle_start:v('pf-start')||null,cycle_length:+v('pf-cl')||28,period_length:+v('pf-pl')||5,share_season:document.getElementById('pf-share').checked,email_notifs:document.getElementById('pf-mail').checked};
   await db.update('profiles',{id:state.me.id},patch); Object.assign(state.me,patch); await loadCommon(); toast('Profil enregistré'); route();
 }
 
@@ -637,6 +664,7 @@ async function saveMoi(){
 async function viewAdmin(tab='double'){
   if(!isHost()) return '<div class="empty">Réservé à la fondatrice.</div>';
   const tabs=[['double','✦ Le double'],['savoir','Base de connaissances'],['reprendre',`À reprendre${state.escCount?' ('+state.escCount+')':''}`],['programme','Programme'],['lives','Lives'],['espaces','Espaces'],['membres','Membres']];
+  if(DEMO) tabs.push(['mails','📧 Mails envoyés']);
   let body='';
   if(tab==='double'){
     const p=state.persona, f=(k,l,ph,big)=>`<label>${l}</label>${big?`<textarea id="ps-${k}" placeholder="${ph}" style="min-height:${big}px">${esc(p[k]||'')}</textarea>`:`<input id="ps-${k}" placeholder="${ph}" value="${esc(p[k]||'')}">`}`;
@@ -663,8 +691,12 @@ async function viewAdmin(tab='double'){
     body=`<p class="lead">Les questions où le double a préféré te laisser la main.</p>`+(es.map(e=>`<div class="card"><div class="row">${avatar(state.profiles[e.user_id],'sm')}
       <div class="grow"><b>${esc(state.profiles[e.user_id]?.prenom||'Membre')}</b> <span class="muted">· ${e.source==='post'?'dans le fil':'en privé avec le double'} · ${ago(e.created_at)}</span></div></div>
       <p class="post-body" style="margin:10px 0">${esc(e.question)}</p>
-      <div class="row">${e.post_id?`<button class="btn sm" onclick="go('#/post/${e.post_id}')">Répondre dans le fil</button>`:`<span class="muted grow">Réponds-lui en message direct ou ajoute la réponse à ta base de connaissances.</span>`}
-      <button class="btn ghost sm" onclick="resolveEsc('${e.id}')">Traité ✓</button></div></div>`).join('')||'<div class="empty">Rien en attente. Le double gère 🙌</div>');
+      ${e.post_id
+        ? `<div class="row"><button class="btn sm" onclick="go('#/post/${e.post_id}')">Répondre dans le fil</button><div class="grow"></div><button class="btn ghost sm" onclick="resolveEsc('${e.id}')">Traité ✓</button></div>`
+        : `<textarea id="rep-${e.id}" placeholder="Ta réponse. Elle la verra dans son chat avec le double, et la recevra par mail." style="min-height:70px"></textarea>
+           <label class="sw"><input type="checkbox" id="kb-${e.id}"> Ajouter aussi à ma base de connaissances (le double saura répondre la prochaine fois)</label>
+           <div class="row" style="margin-top:8px"><button class="btn sm" id="repb-${e.id}" onclick="replyEsc('${e.id}')">Envoyer ma réponse</button><div class="grow"></div><button class="btn ghost sm" onclick="resolveEsc('${e.id}')">Traité sans répondre</button></div>`}
+      </div>`).join('')||'<div class="empty">Rien en attente. Le double gère 🙌</div>');
   }
   if(tab==='programme'){
     const [mods,less]=await Promise.all([db.list('modules',null,'ordre'),db.list('lessons',null,'ordre')]);
@@ -696,6 +728,11 @@ async function viewAdmin(tab='double'){
         <div style="width:120px"><div class="progress"><div style="width:${less.length?n/less.length*100:0}%"></div></div><div class="muted" style="text-align:right">${n}/${less.length}</div></div></div>`;}).join('')||'<div class="empty">Pas encore de membres.</div>'}</div>
       ${!DEMO?`<p class="muted">Pour inviter : envoie le lien de cette page. Chaque inscrite devient membre automatiquement.</p>`:''}`;
   }
+  if(tab==='mails'){
+    body=`<p class="lead">En démo, aucun mail ne part vraiment : voilà ce qui serait arrivé dans les boîtes mail.</p>`+
+      (LOCAL.outbox.map(m=>`<div class="card"><div class="row"><b class="grow">À : ${esc(m.to)}</b><span class="muted">${ago(m.created_at)}</span></div>
+        <div style="font-weight:600;margin:6px 0">${esc(m.subject)}</div><div class="post-body" style="font-size:13.5px;opacity:.8">${esc(m.contenu)}</div></div>`).join('')||'<div class="empty">Aucun mail pour l\'instant.</div>');
+  }
   return `<div class="eyebrow">Espace fondatrice</div><h1 class="h1">Les coulisses</h1>
     <div class="tabs">${tabs.map(([k,l])=>`<span class="chip ${k===tab?'on':''}" onclick="go('#/admin/${k}')">${l}</span>`).join('')}</div>${body}`;
 }
@@ -707,6 +744,21 @@ async function savePersona(){
 async function addKB(){ const q=document.getElementById('kb-q').value.trim(), a=document.getElementById('kb-a').value.trim(); if(!q||!a) return toast('Question et réponse obligatoires');
   await db.insert('knowledge',{question:q,reponse:a,tags:document.getElementById('kb-t').value.trim()}); route(); }
 async function delRow(t,id){ if(!confirm('Supprimer ?')) return; await db.remove(t,{id}); if(DEMO&&t==='modules'){LOCAL.lessons=LOCAL.lessons.filter(l=>l.module_id!==id);saveLocal();} route(); }
+async function replyEsc(id){
+  const text=document.getElementById('rep-'+id).value.trim(); if(!text) return toast('Écris ta réponse');
+  const e=(await db.list('escalations',{id}))[0]; document.getElementById('repb-'+id).disabled=true;
+  if(document.getElementById('kb-'+id).checked) await db.insert('knowledge',{question:e.question,reponse:text,tags:''});
+  if(DEMO){
+    await db.insert('bot_messages',{user_id:e.user_id,role:'assistant',from_host:true,contenu:text});
+    await db.update('escalations',{id},{resolved:true});
+    demoMail(e.user_id, `${state.me.prenom} a répondu à ta question`, text);
+  } else {
+    const {data,error}=await sb.functions.invoke('notify',{body:{type:'reply_dm',escalation_id:id,text}});
+    if(error||data?.error){ toast(data?.error||'Envoi impossible'); document.getElementById('repb-'+id).disabled=false; return; }
+    toast('Réponse envoyée 📧');
+  }
+  state.escCount=Math.max(0,state.escCount-1); route();
+}
 async function resolveEsc(id){ await db.update('escalations',{id},{resolved:true}); state.escCount=Math.max(0,state.escCount-1); route(); }
 async function addModule(){ const t=document.getElementById('mo-t').value.trim(); if(!t) return toast('Titre obligatoire');
   const n=(await db.list('modules',null,null)).length;
